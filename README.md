@@ -1,30 +1,35 @@
-# Job Application Tracker
+# Job Application Tracker — API
 
-A full-stack web app for tracking job applications from first submission to final outcome. Users sign up, log in, and manage their own applications through a dashboard.
+![CI](https://github.com/lance-zou-k/job-tracker/actions/workflows/ci.yml/badge.svg)
+
+A full-stack web app for tracking job applications from first submission to final outcome. Users sign up, log in, and manage their own applications from a dashboard.
+
+This repository is the **Spring Boot REST API**. The React frontend lives in [job-tracker-frontend](https://github.com/lance-zou-k/job-tracker-frontend).
 
 **Built:** Jul 2026 – Sep 2026
 
-![Dashboard screenshot](docs/login.png)
-![Dashboard screenshot](docs/loginfail.png)
-![Dashboard screenshot](docs/mainpage.png)
-![Dashboard screenshot](docs/mainpage_with_examples.png)
+![Login](docs/login.png)
+![Dashboard](docs/mainpage_with_examples.png)
 
 ## Features
 
-- User registration and login with JWT-based authentication
-- Dashboard with an application table and add/edit forms
-- Track each application through five stages: `APPLIED`, `PHONE_SCREEN`, `INTERVIEW`, `OFFER`, `REJECTED`
-- [Add anything else it does: filtering, search, status counts, delete, etc.]
+- Registration and login with BCrypt-hashed passwords and stateless JWT authentication
+- Per-user data isolation: every query is scoped to the logged-in user, so nobody can read, edit or delete another user's applications by guessing an id
+- Create, read, update and delete job applications across five stages: `APPLIED`, `PHONE_SCREEN`, `INTERVIEW`, `OFFER`, `REJECTED`
+- Dashboard (in the frontend) with counts per stage, total applications and response rate
+- Integration tests covering authentication, CRUD and cross-user access, run in CI on every push
+- Docker image and Docker Compose setup with PostgreSQL
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, Vite |
+| Frontend | React 19, Vite, Tailwind CSS |
 | Backend | Java 21, Spring Boot 4.1, Spring Web MVC |
-| Security | Spring Security, JWT (jjwt) with a custom request filter |
-| Database | PostgreSQL via Spring Data JPA |
-| Build | Maven, npm |
+| Security | Spring Security, JWT (jjwt) with a custom request filter, BCrypt |
+| Database | PostgreSQL via Spring Data JPA / Hibernate |
+| Testing | JUnit 5, MockMvc, H2 (in-memory) |
+| DevOps | Docker, Docker Compose, GitHub Actions |
 
 ## Architecture
 
@@ -32,79 +37,99 @@ A full-stack web app for tracking job applications from first submission to fina
 React (Vite)  --HTTP/JSON + JWT-->  Spring Boot REST API  --JPA-->  PostgreSQL
 ```
 
-The backend follows a layered structure:
+The backend uses a layered structure:
 
-- `Controller`: handles HTTP requests (`AuthController`, `ApplicationController`)
-- `Service`: business logic (`ApplicationService`)
-- `Repository`: database access with Spring Data JPA (`ApplicationRepository`, `UserRepository`)
-- `JwtFilter` / `JwtUtil` / `SecurityConfig`: validate the token on each request and protect the API
+- **Controller**: handles HTTP requests (`AuthController`, `ApplicationController`, `HealthController`)
+- **Service**: business logic and ownership checks (`ApplicationService`)
+- **Repository**: database access with Spring Data JPA (`ApplicationRepository`, `UserRepository`)
+- **Security**: `JwtFilter` reads the `Authorization: Bearer <token>` header on each request, `JwtUtil` signs and verifies tokens, and `SecurityConfig` sets up the stateless filter chain and CORS
 
 ## Getting Started
 
-### Prerequisites
+### Option A: Docker Compose (easiest)
 
-- Java 21
-- Maven (or use the included wrapper if present)
-- Node.js 18+
-- PostgreSQL
-
-### 1. Database
-
-Create a local database:
-
-```sql
-CREATE DATABASE jobtracker;
-```
-
-### 2. Backend
-
-Set your configuration in `src/main/resources/application.properties` (or as environment variables):
-
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/jobtracker
-spring.datasource.username=[your-db-user]
-spring.datasource.password=[your-db-password]
-[jwt secret property name]=[a-long-random-secret]
-```
-
-Then run:
+Requires Docker. This starts PostgreSQL and the API on `http://localhost:8080`:
 
 ```bash
-mvn spring-boot:run
+JWT_SECRET=$(openssl rand -base64 48) docker compose up --build
 ```
 
-The API starts on `http://localhost:8080` by default.
+### Option B: Run locally
 
-### 3. Frontend
+Requires Java 21 and PostgreSQL.
+
+1. Create the database:
+
+   ```sql
+   CREATE DATABASE jobtracker;
+   ```
+
+2. Set the environment variables (the defaults are shown in `src/main/resources/application.properties`):
+
+   | Variable | Required | Default |
+   |---|---|---|
+   | `JWT_SECRET` | yes | none; use a random string of 32+ characters |
+   | `DB_URL` | no | `jdbc:postgresql://localhost:5432/jobtracker` |
+   | `DB_USERNAME` / `DB_PASSWORD` | no | `postgres` / `postgres` |
+   | `CORS_ALLOWED_ORIGINS` | no | `http://localhost:5173` (comma-separated) |
+   | `PORT` | no | `8080` |
+
+3. Start the API:
+
+   ```bash
+   export JWT_SECRET=$(openssl rand -base64 48)
+   ./mvnw spring-boot:run
+   ```
+
+Then start the [frontend](https://github.com/lance-zou-k/job-tracker-frontend), which runs on `http://localhost:5173`.
+
+### Running the tests
 
 ```bash
-cd [frontend folder, if separate]
-npm install
-npm run dev
+./mvnw verify
 ```
 
-The app runs on `http://localhost:5173` by default. Make sure the backend's CORS settings in `SecurityConfig` allow this origin.
+The tests use an in-memory H2 database, so they don't need PostgreSQL.
 
 ## API Overview
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
-| POST | `[/api/auth/register]` | Create an account | No |
-| POST | `[/api/auth/login]` | Log in and receive a JWT | No |
-| GET | `[/api/applications]` | List your applications | Yes |
-| POST | `[/api/applications]` | Add an application | Yes |
-| PUT | `[/api/applications/{id}]` | Update an application | Yes |
-| DELETE | `[/api/applications/{id}]` | Delete an application | Yes |
+| POST | `/auth/register` | Create an account (`201`, `400` invalid input, `409` email taken) | No |
+| POST | `/auth/login` | Log in and receive a JWT (`200`, `401`) | No |
+| GET | `/health` | Health check | No |
+| GET | `/applications` | List your applications | Yes |
+| GET | `/applications/{id}` | Get one of your applications | Yes |
+| POST | `/applications` | Add an application (`201`) | Yes |
+| PUT | `/applications/{id}` | Update one of your applications | Yes |
+| DELETE | `/applications/{id}` | Delete one of your applications (`204`) | Yes |
 
-Authenticated requests send the token as `Authorization: Bearer <token>`.
+Authenticated requests send the token as `Authorization: Bearer <token>`. Requests without a valid token get `401`. An id that doesn't exist or belongs to another user gets `404`.
+
+Example application body:
+
+```json
+{
+  "companyName": "Shopify",
+  "role": "Software Developer",
+  "status": "APPLIED",
+  "dateApplied": "2026-11-20",
+  "notes": "Referral from a friend",
+  "contactName": "Sam"
+}
+```
 
 ## What I Learned
 
 - Designing a stateless authentication flow with Spring Security and a custom JWT filter
-- Modeling relational data and using Spring Data JPA with PostgreSQL
-- Connecting a React frontend to a REST API and handling CORS between the two
-- Deploying a full-stack app (it was hosted on Railway before I moved it to run locally)
+- Preventing insecure direct object references (IDOR) by scoping every query to the authenticated user, and keeping password hashes out of API responses
+- Modeling relational data with Spring Data JPA and PostgreSQL
+- Writing integration tests with MockMvc that exercise the real security filter chain
+- Containerizing the app with Docker and running tests in CI with GitHub Actions
+- Connecting a React frontend to a REST API and handling CORS
 
 ## Future Improvements
 
-- [Pick 2-3 you'd realistically want: tests, search/filter, Docker setup, notes or deadlines per application, free-tier cloud deployment]
+- Search and filtering by company, status or date
+- Deadlines and reminders for follow-ups
+- Database migrations with Flyway instead of `ddl-auto=update`

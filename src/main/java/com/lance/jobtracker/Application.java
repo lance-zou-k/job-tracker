@@ -1,5 +1,6 @@
 package com.lance.jobtracker;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.Getter;
@@ -16,6 +17,9 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "applications")
 public class Application {
+    // The owner is set from the JWT, never from the request body, and is
+    // never sent back to the client (it contains the password hash).
+    @JsonIgnore
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
