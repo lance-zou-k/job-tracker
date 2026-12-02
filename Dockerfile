@@ -14,4 +14,6 @@ RUN useradd --system --no-create-home app
 COPY --from=build /app/target/jobtracker-*.jar app.jar
 USER app
 EXPOSE 8080
+# Keep the JVM inside small free-tier containers (e.g. 512 MB)
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+UseSerialGC"
 ENTRYPOINT ["java", "-jar", "app.jar"]

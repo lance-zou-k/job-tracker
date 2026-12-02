@@ -91,6 +91,25 @@ Then start the [frontend](https://github.com/lance-zou-k/job-tracker-frontend), 
 
 The tests use an in-memory H2 database, so they don't need PostgreSQL.
 
+## Deploying for Free
+
+The app runs on free tiers. Check each provider's current limits.
+
+| Part | Host |
+|---|---|
+| Database | [Neon](https://neon.tech) free PostgreSQL |
+| API | [Render](https://render.com) free web service, using `render.yaml` and the Dockerfile |
+| Frontend | [Vercel](https://vercel.com) |
+
+1. **Database:** create a Neon project. Its connection string looks like `postgresql://USER:PASSWORD@HOST/DB?sslmode=require`. For Spring, split it into:
+   - `DB_URL=jdbc:postgresql://HOST/DB?sslmode=require`
+   - `DB_USERNAME=USER`
+   - `DB_PASSWORD=PASSWORD`
+2. **API:** in Render, choose New → Blueprint and select this repo. Enter the three DB values and set `CORS_ALLOWED_ORIGINS` to your Vercel URL. Render generates `JWT_SECRET` for you.
+3. **Frontend:** in Vercel, set `VITE_API_URL` to the Render URL (e.g. `https://jobtracker-api.onrender.com`) and redeploy.
+
+Free Render services sleep after a period of inactivity, so the first request can take up to a minute while the API wakes up.
+
 ## API Overview
 
 | Method | Endpoint | Description | Auth |
