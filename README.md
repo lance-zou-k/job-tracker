@@ -8,6 +8,12 @@ This repository is the **Spring Boot REST API**. The React frontend lives in [jo
 
 **Built:** Jul 2026 – Sep 2026
 
+## Demo
+
+[![Watch the 2-minute demo on YouTube](docs/demo-thumbnail.png)](https://youtu.be/zinsAG0lcwE)
+
+A 2-minute walkthrough: sign up, log in, add applications, see the dashboard update, delete, and log out.
+
 ![Login](docs/login.png)
 ![Dashboard](docs/mainpage_with_examples.png)
 
